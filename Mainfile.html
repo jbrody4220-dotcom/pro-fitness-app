@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ultimate Pro Fitness App v3</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+/* --------- RESET & BODY --------- */
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'Segoe UI',Tahoma,Verdana,sans-serif;background:#f0f2f5;transition:background 0.3s;color:#333;overflow-x:hidden;}
+.dark-mode{background:#121212;color:white;}
+header{background:linear-gradient(135deg,#4CAF50,#2E7D32);color:white;text-align:center;padding:1rem;position:sticky;top:0;z-index:100;box-shadow:0 5px 15px rgba(0,0,0,0.2);}
+.dark-mode header{background:linear-gradient(135deg,#1e7e34,#145214);}
+.container{max-width:900px;margin:20px auto;background:white;border-radius:15px;padding:20px;box-shadow:0 8px 20px rgba(0,0,0,0.1);transition:background 0.3s;}
+.dark-mode .container{background:#1b1b1b;}
+.day{border-bottom:1px solid #ddd;margin-bottom:15px;transition:all 0.3s;border-radius:12px;}
+.day-header{cursor:pointer;padding:15px;background:linear-gradient(90deg,#81C784,#4CAF50);border-radius:10px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;font-weight:bold;color:white;transition:all 0.3s;box-shadow:0 4px 10px rgba(0,0,0,0.15);}
+.day-header:hover{opacity:0.95;}
+.day-header button{background:#0288D1;border:none;color:white;padding:5px 10px;border-radius:6px;cursor:pointer;font-size:0.85rem;margin-left:5px;transition:all 0.2s;}
+.day-header button:hover{filter:brightness(0.9);}
+.day-content{display:none;padding:12px 15px;overflow:hidden;transition:all 0.4s;}
+ul{list-style:none;padding:0;margin:0;}
+li{margin-bottom:10px;padding:10px;border-radius:8px;cursor:pointer;transition:all 0.3s;box-shadow:0 2px 5px rgba(0,0,0,0.05);}
+li.workout{background:#d4edda;}
+li.meal{background:#cce5ff;}
+li.completed{opacity:0.6;text-decoration:line-through;}
+li:hover{transform:scale(1.02);}
+footer{text-align:center;margin:20px 0;font-size:0.9rem;color:#555;}
+.dashboard{margin:20px 0;padding:15px;background:linear-gradient(135deg,#BBDEFB,#64B5F6);border-radius:15px;transition:all 0.3s;box-shadow:0 5px 15px rgba(0,0,0,0.1);}
+.dashboard.dark{background:linear-gradient(135deg,#0b3c6b,#1565C0);color:white;}
+.dark-toggle{margin:10px;cursor:pointer;padding:6px 12px;border-radius:6px;border:none;background:#FFC107;color:#333;font-weight:bold;transition:all 0.2s;}
+.dark-toggle:hover{filter:brightness(0.9);}
+.filter-buttons{margin:15px 0;text-align:center;}
+.filter-buttons button{margin:0 6px;padding:6px 12px;border-radius:6px;border:none;cursor:pointer;font-weight:bold;transition:all 0.2s;background:#4CAF50;color:white;}
+.filter-buttons button:hover{filter:brightness(0.9);}
+.progress-bar-container{background:#d6d8db;border-radius:10px;height:20px;overflow:hidden;margin:10px 0;box-shadow:inset 0 2px 4px rgba(0,0,0,0.1);}
+.progress-bar{height:100%;width:0%;transition:width 0.6s ease;background:linear-gradient(90deg,#28a745,#81C784);}
+.streak{font-weight:bold;color:#e65100;margin-top:10px;text-align:center;font-size:1.1rem;}
+.completed-day{box-shadow:0 0 12px 3px gold;animation:glow 1.2s infinite alternate;}
+@keyframes glow{from{box-shadow:0 0 10px 2px gold;}to{box-shadow:0 0 20px 5px gold;}}
+.toast{position:fixed;bottom:30px;right:30px;background:#28a745;color:white;padding:12px 20px;border-radius:8px;box-shadow:0 4px 10px rgba(0,0,0,0.2);opacity:0;pointer-events:none;transition:all 0.5s;z-index:999;}
+.toast.show{opacity:1;pointer-events:auto;transform:translateY(-10px);}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Ultimate Pro Fitness App v3</h1>
+  <button class="dark-toggle" id="darkModeBtn">Toggle Dark Mode</button>
+  <div class="progress-bar-container">
+    <div class="progress-bar" id="weeklyProgress"></div>
+  </div>
+  <p id="weeklyPercent">0% completed</p>
+</header>
+
+<div class="container" id="planContainer"></div>
+
+<div class="container dashboard" id="dashboard">
+  <h3>Weekly Dashboard</h3>
+  <p id="totalCompleted">Completed: 0</p>
+  <p id="totalRemaining">Remaining: 0</p>
+  <p id="totalCalories">Calories burned (est.): 0</p>
+  <canvas id="weeklyChart" height="150"></canvas>
+  <p class="streak" id="streakCounter">Streak: 0 days</p>
+  <div class="filter-buttons">
+    <button id="showAll">Show All</button>
+    <button id="showWorkouts">Workouts Only</button>
+    <button id="showMeals">Meals Only</button>
+    <button id="resetAll">Reset All Week</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<footer>7-Day No-Equipment Workout & Meal Plan | Pro Mode v3</footer>
+
+<script>
+// ----- Plan Data -----
+const plan=[
+  {day:'Day 1 (Mon)',items:[{text:'Breakfast: Eggs + toast + fruit',type:'meal',cal:300},{text:'Workout: 15 squats, 10 push-ups, 20 crunches, 20 mountain climbers, 30-sec plank ×3',type:'workout',cal:150},{text:'Lunch: Sandwich + veggies',type:'meal',cal:400},{text:'Snack: Apple/banana',type:'meal',cal:100},{text:'Dinner: Chicken + rice + broccoli',type:'meal',cal:500}]},
+  {day:'Day 2 (Tue)',items:[{text:'Breakfast: Yogurt + granola + berries',type:'meal',cal:300},{text:'Workout: 20 jacks, 20 knees, 15 lunges/leg, 15 push-ups, 1-min plank ×2',type:'workout',cal:150},{text:'Lunch: Rice bowl + protein + veggies',type:'meal',cal:450},{text:'Snack: Nuts/cheese',type:'meal',cal:150},{text:'Dinner: Fish/chicken + salad + potato',type:'meal',cal:500}]},
+  {day:'Day 3 (Wed)',items:[{text:'Breakfast: Oatmeal + banana',type:'meal',cal:300},{text:'Workout: 10 burpees, 20 squats, 15 push-ups, 30-sec plank ×3',type:'workout',cal:150},{text:'Lunch: Wrap + protein + veggies',type:'meal',cal:400},{text:'Snack: Fruit',type:'meal',cal:100},{text:'Dinner: Stir fry + meat + veggies + rice/noodles',type:'meal',cal:500}]},
+  {day:'Day 4 (Thu)',items:[{text:'Breakfast: Toast + peanut butter + banana',type:'meal',cal:300},{text:'Workout: 25 jacks, 20 sit-ups, 15 push-ups, 30 climbers ×3',type:'workout',cal:150},{text:'Lunch: Chicken wrap',type:'meal',cal:400},{text:'Snack: Yogurt/popcorn',type:'meal',cal:100},{text:'Dinner: Chicken + beans + pasta',type:'meal',cal:500}]},
+  {day:'Day 5 (Fri)',items:[{text:'Breakfast: Eggs + toast + fruit',type:'meal',cal:300},{text:'Workout: 10 squats, 10 push-ups, 20 crunches, 20 knees, 45-sec plank ×4',type:'workout',cal:150},{text:'Lunch: Sandwich/rice bowl',type:'meal',cal:400},{text:'Snack: Fruit/nuts',type:'meal',cal:100},{text:'Dinner: Tacos or burrito bowl',type:'meal',cal:500}]},
+  {day:'Day 6 (Sat)',items:[{text:'Breakfast: Smoothie',type:'meal',cal:300},{text:'Workout: Fun cardio 30–45 mins',type:'workout',cal:200},{text:'Lunch: Salad + protein + bread',type:'meal',cal:400},{text:'Snack: Veggies + hummus',type:'meal',cal:100},{text:'Dinner: Grilled meat + veggies + rice',type:'meal',cal:500}]},
+  {day:'Day 7 (Sun)',items:[{text:'Breakfast: Pancakes/toast + fruit',type:'meal',cal:300},{text:'Workout: Stretch, yoga, or easy walk',type:'workout',cal:100},{text:'Lunch: Sandwich + fruit',type:'meal',cal:400},{text:'Snack: Nuts/fruit',type:'meal',cal:100},{text:'Dinner: Chicken/fish + veggies + potatoes',type:'meal',cal:500}]}
+];
+
+let savedProgress=JSON.parse(localStorage.getItem('planProgress'))||{};
+let currentFilter='all';
+let streak=0;
+
+function renderPlan(filter='all'){
+  const container=document.getElementById('planContainer'); container.innerHTML='';
+  plan.forEach((dayObj,dayIndex)=>{
+    const dayDiv=document.createElement('div'); dayDiv.className='day';
+    const header=document.createElement('div'); header.className='day-header';
+    header.innerHTML=`${dayObj.day} <span class="progress">0/${dayObj.items.length} done</span>`;
+    const markAllBtn=document.createElement('button'); markAllBtn.textContent='Mark All Done'; header.appendChild(markAllBtn);
+    const resetBtn=document.createElement('button'); resetBtn.textContent='Reset'; header.appendChild(resetBtn);
+    const content=document.createElement('div'); content.className='day-content';
+    const ul=document.createElement('ul');
+    dayObj.items.forEach((item,itemIndex)=>{
+      if(filter!=='all' && item.type!==filter) return;
+      const li=document.createElement('li'); li.textContent=item.text; li.className=item.type;
+      if(savedProgress[dayIndex]&&savedProgress[dayIndex][itemIndex]) li.classList.add('completed');
+      li.addEventListener('click',()=>{li.classList.toggle('completed');updateDayProgress(dayIndex);});
+      ul.appendChild(li);
+    });
+    content.appendChild(ul);
+    header.addEventListener('click',(e)=>{if(e.target!==markAllBtn&&e.target!==resetBtn){content.style.display=content.style.display==='block'?'none':'block';}});
+    markAllBtn.addEventListener('click',(e)=>{e.stopPropagation();ul.querySelectorAll('li').forEach(li=>li.classList.add('completed'));updateDayProgress(dayIndex);});
+    resetBtn.addEventListener('click',(e)=>{e.stopPropagation();ul.querySelectorAll('li').forEach(li=>li.classList.remove('completed'));updateDayProgress(dayIndex);});
+    dayDiv.appendChild(header); dayDiv.appendChild(content); container.appendChild(dayDiv);
+    updateDayProgress(dayIndex);
+  });
+  updateWeeklyProgress();
+}
+
+// ----- Toast Notification -----
+function showToast(message){
+  const toast=document.getElementById('toast');
+  toast.textContent=message;
+  toast.classList.add('show');
+  setTimeout(()=>{toast.classList.remove('show');},2000);
+}
+
+// ----- Update Progress -----
+let chart=null;
+function updateDayProgress(dayIndex){
+  const dayDiv=document.getElementsByClassName('day')[dayIndex];
+  const items=dayDiv.querySelectorAll('li');
+  const progressSpan=dayDiv.querySelector('.progress');
+  const doneCount=dayDiv.querySelectorAll('li.completed').length;
+  progressSpan.textContent=`${doneCount}/${items.length} done`;
+  if(!savedProgress[dayIndex]) savedProgress[dayIndex]={};
+  plan[dayIndex].items.forEach((_,i)=>{savedProgress[dayIndex][i]=items[i]&&items[i].classList.contains('completed');});
+  localStorage.setItem('planProgress',JSON.stringify(savedProgress));
+  
+  // Glow + Toast
+  if(doneCount===items.length){
+    dayDiv.classList.add('completed-day');
+    showToast(`🎉 ${plan[dayIndex].day} completed!`);
+  }else{
+    dayDiv.classList.remove('completed-day');
+  }
+
+  updateWeeklyProgress();
+}
+
+// ----- Weekly Progress & Dashboard -----
+function updateWeeklyProgress(){
+  const allItems=document.querySelectorAll('li');
+  const completed=document.querySelectorAll('li.completed');
+  const percent=Math.round((completed.length/allItems.length)*100);
+  document.getElementById('weeklyProgress').style.width=percent+'%';
+  document.getElementById('weeklyPercent').textContent=`${percent}% completed`;
+
+  let totalCompleted=0,totalRemaining=0,totalCalories=0;
+  const dailyCompleted=[];
+  let streakCount=0;
+  plan.forEach((dayObj,di)=>{
+    let dayComp=0;
+    dayObj.items.forEach((item,ii)=>{
+      const done=savedProgress[di]&&savedProgress[di][ii];
+      if(done){totalCompleted++;totalCalories+=item.type==='workout'?item.cal:0;dayComp++;}
+      else totalRemaining++;
+    });
+    dailyCompleted.push(dayComp);
+    if(dayComp===dayObj.items.length) streakCount++;
+  });
+  streak=streakCount;
+  document.getElementById('streakCounter').textContent=`🔥 Streak: ${streak} day(s)`;
+  document.getElementById('totalCompleted').textContent=`Completed: ${totalCompleted}`;
+  document.getElementById('totalRemaining').textContent=`Remaining: ${totalRemaining}`;
+  document.getElementById('totalCalories').textContent=`Calories burned (est.): ${totalCalories}`;
+
+  if(chart) chart.destroy();
+  const ctx=document.getElementById('weeklyChart').getContext('2d');
+  chart=new Chart(ctx,{type:'bar',data:{labels:plan.map(d=>d.day),datasets:[{label:'Completed Items',data:dailyCompleted,backgroundColor:'#28a745'}]},options:{responsive:true,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,stepSize:1}}}});
+}
+
+// ----- Event Listeners -----
+document.getElementById('darkModeBtn').addEventListener('click',()=>{document.body.classList.toggle('dark-mode');document.getElementById('dashboard').classList.toggle('dark');});
+document.getElementById('showAll').addEventListener('click',()=>{currentFilter='all';renderPlan('all');});
+document.getElementById('showWorkouts').addEventListener('click',()=>{currentFilter='workout';renderPlan('workout');});
+document.getElementById('showMeals').addEventListener('click',()=>{currentFilter='meal';renderPlan('meal');});
+document.getElementById('resetAll').addEventListener('click',()=>{savedProgress={};localStorage.setItem('planProgress',JSON.stringify(savedProgress));renderPlan(currentFilter); showToast('Week reset!');});
+
+renderPlan();
+</script>
+
+</body>
+</html>
